@@ -246,6 +246,35 @@
       outline: none;
     }
 
+    .level-section {
+      margin-bottom: 16px;
+    }
+
+    .level-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      background: rgba(18, 32, 48, 0.85);
+      border: 1px solid var(--border-strong);
+    }
+
+    .level-header-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #6ee7b7;
+    }
+
+    .level-header-meta {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
     .runner-card {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -599,7 +628,7 @@
 
       <div class="month-picker">
         <button id="prevMonthBtn" class="month-btn" type="button" aria-label="Mes anterior">&lsaquo;</button>
-        <div id="monthLabel" class="month-label">Nov 2026</div>
+        <div id="monthLabel" class="month-label">Dic 2026</div>
         <button id="nextMonthBtn" class="month-btn" type="button" aria-label="Mes siguiente">&rsaquo;</button>
       </div>
     </header>
@@ -641,7 +670,7 @@
 
       <div id="workoutFormBox" class="card hidden">
         <h2 class="section-title">Anadir entreno rapido</h2>
-        <p id="workoutTargetInfo" class="section-desc">Objetivo del mes seleccionado: 150 km</p>
+        <p id="workoutTargetInfo" class="section-desc">Mes activo: Diciembre 2026 · Base: 150 km (+25 km/nivel)</p>
 
         <label class="field-label" for="runnerSelect">Corredor</label>
         <select id="runnerSelect" class="field-control"></select>
@@ -751,10 +780,11 @@
       var SUPABASE_ANON_KEY = "sb_publishable_zRpJbuDMLiEZTYI0k5Q3bw_6CBvqXt_";
       var ADMIN_PIN = "2021";
 
-      // Noviembre 2026 = 150 km; cada mes siguiente suma +25 km
+      // Inicio del reto: Noviembre 2026 en Nivel 1 (150 km); cada nivel sube +25 km.
+      // Solo se puede ascender de nivel cumpliendo el objetivo del nivel actual en un mes; nunca se desciende.
       var BASE_MONTH_INDEX = 2026 * 12 + (11 - 1);
       var BASE_GOAL_KM = 150;
-      var MONTHLY_STEP_KM = 25;
+      var LEVEL_STEP_KM = 25;
 
       var MONTH_NAMES_ES = [
         "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -765,9 +795,18 @@
         "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"
       ];
 
+      var nowDate = new Date();
+      var initialYear = nowDate.getFullYear();
+      var initialMonth = nowDate.getMonth() + 1;
+      var initialIndex = initialYear * 12 + (initialMonth - 1);
+      if (initialIndex < BASE_MONTH_INDEX) {
+        initialYear = 2026;
+        initialMonth = 11;
+      }
+
       var state = {
-        year: 2026,
-        month: 11,
+        year: initialYear,
+        month: initialMonth,
         mode: "month",
         search: "",
         athletes: [],
@@ -781,10 +820,16 @@
         sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
       }
 
-      function getGoalForYearMonth(year, month) {
-        var idx = year * 12 + (month - 1);
-        var diffMonths = idx - BASE_MONTH_INDEX;
-        return Math.max(BASE_GOAL_KM, BASE_GOAL_KM + diffMonths * MONTHLY_STEP_KM);
+      function getGoalForLevel(level) {
+        var lvl = Math.max(1, Number(level || 1));
+        return BASE_GOAL_KM + (lvl - 1) * LEVEL_STEP_KM;
+      }
+
+      function monthIndexToYearMonth(idx) {
+        return {
+          year: Math.floor(idx / 12),
+          month: (idx % 12) + 1
+        };
       }
 
       function getMonthPrefix(year, month) {
@@ -845,9 +890,45 @@
         renderAll();
       }
 
+      // Calcula el nivel de un atleta en targetYear/targetMonth recorriendo desde Nov 2026.
+      // Si en un mes alcanza >= objetivo de su nivel en ese mes, sube +1 para el siguiente mes.
+      // Nunca desciende.
+      function getAthleteLevelAndGoalForMonth(runnerWorkouts, targetYear, targetMonth) {
+        var targetIdx = targetYear * 12 + (targetMonth - 1);
+        var currentLevel = 1;
+
+        var kmByMonth = {};
+        runnerWorkouts.forEach(function (w) {
+          var d = String(w.date || "");
+          var parts = d.split("-");
+          if (parts.length >= 2) {
+            var wy = parseInt(parts[0], 10);
+            var wm = parseInt(parts[1], 10);
+            if (!isNaN(wy) && !isNaN(wm)) {
+              var key = wy + "-" + String(wm).padStart(2, "0");
+              kmByMonth[key] = (kmByMonth[key] || 0) + Number(w.km || 0);
+            }
+          }
+        });
+
+        for (var idx = BASE_MONTH_INDEX; idx < targetIdx; idx++) {
+          var ym = monthIndexToYearMonth(idx);
+          var prefix = getMonthPrefix(ym.year, ym.month);
+          var monthKm = kmByMonth[prefix] || 0;
+          var goalInThatMonth = getGoalForLevel(currentLevel);
+          if (monthKm >= goalInThatMonth) {
+            currentLevel += 1;
+          }
+        }
+
+        return {
+          level: currentLevel,
+          goal: getGoalForLevel(currentLevel)
+        };
+      }
+
       function computeStandings() {
         var prefix = getMonthPrefix();
-        var goal = getGoalForYearMonth(state.year, state.month);
 
         var rows = state.athletes.map(function (a) {
           var runnerWorkouts = state.workouts.filter(function (w) { return w.athlete_id === a.id; });
@@ -857,9 +938,11 @@
           var globalKm = runnerWorkouts
             .reduce(function (acc, w) { return acc + Number(w.km || 0); }, 0);
 
-          var activeKm = state.mode === "month" ? monthKm : globalKm;
+          var lvlInfo = getAthleteLevelAndGoalForMonth(runnerWorkouts, state.year, state.month);
+          var level = lvlInfo.level;
+          var goal = lvlInfo.goal;
           var completed = monthKm >= goal;
-          var levelReached = completed ? 2 : 1;
+          var activeKm = state.mode === "month" ? monthKm : globalKm;
 
           return {
             id: a.id,
@@ -869,30 +952,87 @@
             activeKm: activeKm,
             goal: goal,
             completed: completed,
-            levelReached: levelReached
+            level: level
           };
         });
 
+        // Ordenar por nivel descendente, luego por km activos descendente y nombre
         rows.sort(function (a, b) {
-          return (b.activeKm - a.activeKm) || a.name.localeCompare(b.name, "es");
+          return (b.level - a.level) || (b.activeKm - a.activeKm) || a.name.localeCompare(b.name, "es");
         });
+
+        // Posicion dentro de cada nivel
+        var levelCounters = {};
+        rows.forEach(function (r) {
+          levelCounters[r.level] = (levelCounters[r.level] || 0) + 1;
+          r.levelPos = levelCounters[r.level];
+        });
+
         return rows;
+      }
+
+      // El Lider del Reto es siempre el 1.º por km del mes en curso dentro del nivel superior activo
+      function getChallengeLeader(standings) {
+        if (!standings.length) return null;
+        var highestActiveLevel = standings.reduce(function (maxLvl, r) {
+          return Math.max(maxLvl, r.level);
+        }, 1);
+
+        var topLevelRunners = standings
+          .filter(function (r) { return r.level === highestActiveLevel; })
+          .slice()
+          .sort(function (a, b) {
+            return (b.monthKm - a.monthKm) || a.name.localeCompare(b.name, "es");
+          });
+
+        return topLevelRunners[0] || null;
+      }
+
+      function groupStandingsByLevel(standings) {
+        var map = {};
+        standings.forEach(function (r) {
+          if (!map[r.level]) {
+            map[r.level] = {
+              level: r.level,
+              goal: r.goal,
+              runners: []
+            };
+          }
+          map[r.level].runners.push(r);
+        });
+
+        return Object.keys(map)
+          .map(function (k) { return map[k]; })
+          .sort(function (a, b) { return b.level - a.level; })
+          .map(function (grp) {
+            grp.runners.sort(function (a, b) {
+              return (b.activeKm - a.activeKm) || a.name.localeCompare(b.name, "es");
+            });
+            grp.runners.forEach(function (r, idx) {
+              r.levelPos = idx + 1;
+            });
+            return grp;
+          });
       }
 
       function renderHeaderAndLeader(standings) {
         document.getElementById("monthLabel").textContent =
           MONTH_SHORT_ES[state.month - 1] + " " + state.year;
 
-        var goal = getGoalForYearMonth(state.year, state.month);
-        document.getElementById("workoutTargetInfo").textContent =
-          "Mes activo: " + MONTH_NAMES_ES[state.month - 1] + " " + state.year + " · Objetivo del mes: " + goal + " km";
+        var highestLvl = standings.length
+          ? standings.reduce(function (m, r) { return Math.max(m, r.level); }, 1)
+          : 1;
 
-        var leader = standings[0];
+        document.getElementById("workoutTargetInfo").textContent =
+          "Mes activo: " + MONTH_NAMES_ES[state.month - 1] + " " + state.year +
+          " · Base Nivel 1: 150 km (+25 km por nivel; max activo: Nivel " + highestLvl + " / " + getGoalForLevel(highestLvl) + " km)";
+
+        var leader = getChallengeLeader(standings);
         if (leader) {
           document.getElementById("leaderName").textContent = leader.name;
           var kmText = state.mode === "month" ? leader.monthKm : leader.globalKm;
           document.getElementById("leaderSub").textContent =
-            "Nivel " + leader.levelReached + " · " + formatKm(kmText) + " (Objetivo mes: " + goal + " km)";
+            "Lider Nivel " + leader.level + " · " + formatKm(kmText) + " (Objetivo nivel: " + leader.goal + " km)";
         } else {
           document.getElementById("leaderName").textContent = "-";
           document.getElementById("leaderSub").textContent = "Sin corredores cargados";
@@ -908,46 +1048,62 @@
           return !q || String(r.name || "").toLowerCase().indexOf(q) !== -1;
         });
         var container = document.getElementById("rankingList");
+        var leader = getChallengeLeader(standings);
 
         if (!filtered.length) {
           container.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">No hay corredores que coincidan con la busqueda.</div>';
           return;
         }
 
-        container.innerHTML = filtered.map(function (r) {
-          var realPos = standings.findIndex(function (x) { return x.id === r.id; }) + 1;
-          var pct = Math.min(100, Math.round((r.activeKm / Math.max(1, r.goal)) * 100));
-          var posClass = realPos === 1 ? "pos-1" : realPos === 2 ? "pos-2" : realPos === 3 ? "pos-3" : "";
-          var statusHtml = r.completed
-            ? '<span class="status-ok">OBJETIVO CUMPLIDO</span>'
-            : '<span class="status-pending">En camino · Faltan ' + formatNum(Math.max(0, r.goal - r.monthKm)) + ' km</span>';
+        var groups = groupStandingsByLevel(filtered);
 
-          return (
-            '<div class="runner-card">' +
-              '<div class="runner-top">' +
-                '<div class="runner-left">' +
-                  '<div class="pos-badge ' + posClass + '">' + realPos + '</div>' +
-                  '<div>' +
-                    '<div class="runner-name-row">' +
-                      '<span class="runner-name">' + r.name + '</span>' +
-                      (realPos === 1 ? '<span class="mini-tag">Lider Reto</span>' : '') +
-                    '</div>' +
-                    '<div class="runner-sub">' +
-                      (state.mode === "month"
-                        ? ('Total acumulado mes: ' + formatKm(r.monthKm))
-                        : ('Total global: ' + formatKm(r.globalKm) + ' · Mes: ' + formatKm(r.monthKm))) +
+        container.innerHTML = groups.map(function (grp) {
+          var cardsHtml = grp.runners.map(function (r) {
+            var posInLvl = r.levelPos;
+            var isChallengeLeader = leader && leader.id === r.id;
+            var pct = Math.min(100, Math.round((r.activeKm / Math.max(1, r.goal)) * 100));
+            var posClass = posInLvl === 1 ? "pos-1" : posInLvl === 2 ? "pos-2" : posInLvl === 3 ? "pos-3" : "";
+            var statusHtml = r.completed
+              ? '<span class="status-ok">OBJETIVO CUMPLIDO</span>'
+              : '<span class="status-pending">En camino · Faltan ' + formatNum(Math.max(0, r.goal - r.monthKm)) + ' km</span>';
+
+            return (
+              '<div class="runner-card">' +
+                '<div class="runner-top">' +
+                  '<div class="runner-left">' +
+                    '<div class="pos-badge ' + posClass + '">' + posInLvl + '</div>' +
+                    '<div>' +
+                      '<div class="runner-name-row">' +
+                        '<span class="runner-name">' + r.name + '</span>' +
+                        (isChallengeLeader ? '<span class="mini-tag">Lider Reto</span>' : '') +
+                      '</div>' +
+                      '<div class="runner-sub">' +
+                        (state.mode === "month"
+                          ? ('Total acumulado mes: ' + formatKm(r.monthKm) + ' · Global: ' + formatKm(r.globalKm))
+                          : ('Total global: ' + formatKm(r.globalKm) + ' · Mes: ' + formatKm(r.monthKm))) +
+                      '</div>' +
                     '</div>' +
                   '</div>' +
+                  '<div class="level-pill">Nivel ' + r.level + ' · ' + r.goal + ' km</div>' +
                 '</div>' +
-                '<div class="level-pill">Nivel ' + r.levelReached + '</div>' +
+                '<div class="runner-status-row">' +
+                  statusHtml +
+                  '<span class="km-ratio">' + formatNum(r.activeKm) + ' / ' + r.goal + ' km</span>' +
+                '</div>' +
+                '<div class="progress-track">' +
+                  '<div class="progress-fill" style="width: ' + pct + '%;"></div>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join("");
+
+          return (
+            '<div class="level-section">' +
+              '<div class="level-header">' +
+                '<span class="level-header-title">NIVEL ' + grp.level + ' · OBJETIVO ' + grp.goal + ' KM</span>' +
+                '<span class="level-header-meta">' + grp.runners.length + (grp.runners.length === 1 ? ' corredor' : ' corredores') + '</span>' +
               '</div>' +
-              '<div class="runner-status-row">' +
-                statusHtml +
-                '<span class="km-ratio">' + formatNum(r.activeKm) + ' / ' + r.goal + ' km</span>' +
-              '</div>' +
-              '<div class="progress-track">' +
-                '<div class="progress-fill" style="width: ' + pct + '%;"></div>' +
-              '</div>' +
+              cardsHtml +
             '</div>'
           );
         }).join("");
@@ -999,40 +1155,44 @@
 
       function generateWhatsAppText(standings) {
         var monthTitle = MONTH_NAMES_ES[state.month - 1].toUpperCase() + " " + state.year;
-        var goal = getGoalForYearMonth(state.year, state.month);
         var highlight = document.getElementById("waHighlightGoal").checked;
         var reminder = document.getElementById("waRulesReminder").checked;
-        var leader = standings[0];
+        var leader = getChallengeLeader(standings);
         var completedList = standings.filter(function (r) { return r.completed; });
+        var groups = groupStandingsByLevel(standings);
 
         var lines = [
           "*MACHIYARD TEMPRANILLA*",
-          "*CLASIFICACION - " + monthTitle + "* (Objetivo: *" + goal + " km*)",
+          "*CLASIFICACION - " + monthTitle + "*",
           ""
         ];
 
         if (leader) {
-          lines.push("*LIDER DEL RETO:* " + leader.name + " (" + formatKm(leader.monthKm) + ")");
+          lines.push("*LIDER DEL RETO (NIVEL " + leader.level + "):* " + leader.name + " (" + formatKm(leader.monthKm) + " / " + leader.goal + " km)");
           lines.push("");
         }
 
         if (highlight && completedList.length) {
-          lines.push("*OBJETIVO CUMPLIDO (" + goal + " KM)*");
+          lines.push("*OBJETIVO CUMPLIDO ESTE MES*");
           completedList.forEach(function (r) {
-            lines.push("- *" + r.name + "* (" + formatNum(r.monthKm) + " km)");
+            lines.push("- *" + r.name + "* [Nivel " + r.level + "] (" + formatNum(r.monthKm) + "/" + r.goal + " km)");
           });
           lines.push("");
         }
 
-        lines.push("*TABLA GENERAL (" + standings.length + " CORREDORES)*");
-        standings.forEach(function (r, i) {
-          var check = r.completed ? " [OK]" : "";
-          lines.push((i + 1) + ". *" + r.name + "* - *" + formatNum(r.monthKm) + "/" + goal + " km*" + check + " _(Global: " + formatNum(r.globalKm) + " km)_");
+        lines.push("*CLASIFICACION POR NIVELES (" + standings.length + " CORREDORES)*");
+        groups.forEach(function (grp) {
+          lines.push("");
+          lines.push("*Nivel " + grp.level + " (Objetivo: " + grp.goal + " km)*");
+          grp.runners.forEach(function (r, idx) {
+            var check = r.completed ? " [OK]" : "";
+            lines.push((idx + 1) + ". *" + r.name + "* - *" + formatNum(r.monthKm) + "/" + grp.goal + " km*" + check + " _(Global: " + formatNum(r.globalKm) + " km)_");
+          });
         });
 
         if (reminder) {
           lines.push("");
-          lines.push("*Regla del reto:* Objetivo base de 150 km en noviembre 2026 y +25 km cada mes siguiente.");
+          lines.push("*Regla del reto:* Inicio en Nivel 1 (150 km) en noviembre 2026; cada nivel sube +25 km. Quien cumple su objetivo sube de nivel el mes siguiente; quien no, se mantiene (nunca se baja). El lider es el 1.o del nivel superior activo.");
         }
 
         return lines.join("\n");
