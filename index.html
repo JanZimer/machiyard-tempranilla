@@ -825,7 +825,7 @@
       <div id="historyBox" class="hidden">
         <div class="card">
           <h2 class="section-title">Auditoria por corredor</h2>
-          <p class="section-desc">Filtra por mes o total, revisa discrepancias en orden de grabacion y envia su parte.</p>
+          <p class="section-desc">Filtra por mes o total, revisa discrepancias por fecha y envia su parte.</p>
 
           <label class="field-label" for="historyRunnerSelect">Corredor</label>
           <select id="historyRunnerSelect" class="field-control"></select>
@@ -1052,6 +1052,18 @@
 
       function sortWorkoutsByRecordingOrder(list) {
         return list.slice().sort(function (a, b) {
+          var ta = getRecordingTimestamp(a);
+          var tb = getRecordingTimestamp(b);
+          if (tb !== ta) return tb - ta;
+          return String(b.id || "").localeCompare(String(a.id || ""));
+        });
+      }
+
+      function sortWorkoutsByDateDesc(list) {
+        return list.slice().sort(function (a, b) {
+          var da = String(a.date || "");
+          var db = String(b.date || "");
+          if (db !== da) return db.localeCompare(da);
           var ta = getRecordingTimestamp(a);
           var tb = getRecordingTimestamp(b);
           if (tb !== ta) return tb - ta;
@@ -1359,7 +1371,7 @@
           base = base.filter(function (w) { return String(w.date || "").indexOf(customPrefix) === 0; });
         }
 
-        return sortWorkoutsByRecordingOrder(base);
+        return sortWorkoutsByDateDesc(base);
       }
 
       function renderHistoryTab() {
