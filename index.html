@@ -534,7 +534,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 80;
+      z-index: 120;
       max-width: 92vw;
       text-align: center;
     }
@@ -1517,7 +1517,8 @@
         }
 
         var athleteId = document.getElementById("runnerSelect").value;
-        var kmVal = parseFloat(document.getElementById("kmInput").value);
+        var rawKm = String(document.getElementById("kmInput").value || "").replace(",", ".").trim();
+        var kmVal = parseFloat(rawKm);
         var dateVal = document.getElementById("dateInput").value;
         var noteVal = document.getElementById("noteInput").value.trim() || "Entreno rapido";
 
@@ -1575,7 +1576,8 @@
           showToast("Sesion bloqueada o sin registro seleccionado");
           return;
         }
-        var kmVal = parseFloat(document.getElementById("editKmInput").value);
+        var rawKm = String(document.getElementById("editKmInput").value || "").replace(",", ".").trim();
+        var kmVal = parseFloat(rawKm);
         var dateVal = document.getElementById("editDateInput").value;
         var noteVal = document.getElementById("editNoteInput").value.trim();
 
@@ -1587,32 +1589,36 @@
         var saveBtn = document.getElementById("saveEditBtn");
         saveBtn.disabled = true;
 
-        var res = await sbClient
-          .from("workouts")
-          .update({
-            km: Number(kmVal.toFixed(2)),
-            date: dateVal,
-            note: noteVal
-          })
-          .eq("id", state.editingWorkoutId)
-          .select();
+        try {
+          var res = await sbClient
+            .from("workouts")
+            .update({
+              km: Number(kmVal.toFixed(2)),
+              date: dateVal,
+              note: noteVal
+            })
+            .eq("id", state.editingWorkoutId)
+            .select();
 
-        saveBtn.disabled = false;
+          if (res.error) {
+            showToast("Error al editar: " + res.error.message);
+            return;
+          }
 
-        if (res.error) {
-          showToast("Error al editar: " + res.error.message);
-          return;
+          if (!Array.isArray(res.data) || res.data.length === 0) {
+            showToast("Supabase no actualizo ninguna fila (revisa RLS UPDATE)");
+            return;
+          }
+
+          state.editingWorkoutId = null;
+          document.getElementById("editWorkoutModal").classList.add("hidden");
+          showToast("Entreno actualizado");
+          await loadData();
+        } catch (err) {
+          showToast("Error de red al editar: " + (err && err.message ? err.message : "intentalo de nuevo"));
+        } finally {
+          saveBtn.disabled = false;
         }
-
-        if (!Array.isArray(res.data) || res.data.length === 0) {
-          showToast("Supabase no actualizo ninguna fila (revisa RLS UPDATE)");
-          return;
-        }
-
-        state.editingWorkoutId = null;
-        document.getElementById("editWorkoutModal").classList.add("hidden");
-        showToast("Entreno actualizado");
-        await loadData();
       }
 
       async function deleteWorkout(workoutId) {
