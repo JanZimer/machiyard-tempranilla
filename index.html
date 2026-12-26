@@ -206,6 +206,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 3px;
+      flex-wrap: wrap;
     }
 
     .seg-btn {
@@ -533,7 +534,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 60;
+      z-index: 80;
       max-width: 92vw;
       text-align: center;
     }
@@ -557,6 +558,24 @@
       border-bottom: none;
     }
 
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .edit-btn {
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: #7dd3fc;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
     .del-btn {
       border: 1px solid rgba(239, 68, 68, 0.35);
       background: rgba(239, 68, 68, 0.12);
@@ -566,6 +585,77 @@
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
+    }
+
+    .summary-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-card-soft);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      flex-wrap: wrap;
+    }
+
+    .summary-strip strong {
+      color: var(--green-bright);
+    }
+
+    details.accordion {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+
+    details.accordion > summary {
+      list-style: none;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    details.accordion > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .accordion-body {
+      margin-top: 12px;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 12, 0.78);
+      backdrop-filter: blur(5px);
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      z-index: 90;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
     }
 
     .bottom-nav {
@@ -727,22 +817,103 @@
       </div>
     </section>
 
-    <section id="tab-data" class="hidden">
-      <div id="pinGateData" class="card">
-        <h2 class="section-title">Gestion de datos</h2>
-        <p class="section-desc">Introduce el PIN de administrador para ver opciones de respaldo y conexion.</p>
-        <label class="field-label" for="pinInputData">PIN (4 digitos)</label>
-        <input id="pinInputData" class="field-control" type="password" inputmode="numeric" maxlength="8" placeholder="****" />
-        <button id="unlockDataBtn" class="btn-primary" type="button">Desbloquear Datos</button>
+    <section id="tab-history" class="hidden">
+      <div id="pinGateHistory" class="card">
+        <h2 class="section-title">Historial y auditoria</h2>
+        <p class="section-desc">Introduce el PIN de administrador para auditar corredores, editar/borrar entrenos y gestionar respaldos.</p>
+        <label class="field-label" for="pinInputHistory">PIN (4 digitos)</label>
+        <input id="pinInputHistory" class="field-control" type="password" inputmode="numeric" maxlength="8" placeholder="****" />
+        <button id="unlockHistoryBtn" class="btn-primary" type="button">Desbloquear Historial</button>
       </div>
 
-      <div id="dataPanelBox" class="card hidden">
-        <h2 class="section-title">Estado de Supabase y copia JSON</h2>
-        <p class="section-desc" id="dataSummaryText">Proyecto: iduxcbrxkxzgnldnwiwz</p>
-        <button id="refreshNowBtn" class="btn-secondary" type="button" style="margin-bottom: 8px;">Forzar recarga desde Supabase</button>
-        <button id="exportJsonBtn" class="btn-primary" type="button">Descargar copia JSON</button>
+      <div id="historyBox" class="hidden">
+        <div class="card">
+          <h2 class="section-title">Auditoria por corredor</h2>
+          <p class="section-desc">Filtra por mes o total, revisa discrepancias en orden de grabacion y copia su parte.</p>
+
+          <label class="field-label" for="historyRunnerSelect">Corredor</label>
+          <select id="historyRunnerSelect" class="field-control"></select>
+
+          <div class="mode-row">
+            <div class="segmented">
+              <button id="histScopeMonthBtn" class="seg-btn active" type="button">Mes activo</button>
+              <button id="histScopeCustomBtn" class="seg-btn" type="button">Elegir mes</button>
+              <button id="histScopeTotalBtn" class="seg-btn" type="button">Total</button>
+            </div>
+          </div>
+
+          <div id="historyCustomMonthWrap" class="hidden">
+            <label class="field-label" for="historyMonthInput">Mes a consultar</label>
+            <input id="historyMonthInput" class="field-control" type="month" />
+          </div>
+
+          <div id="historySummary" class="summary-strip">
+            <span>Cargando...</span>
+          </div>
+
+          <button id="copyAthleteWaBtn" class="btn-secondary" type="button" style="margin-bottom: 12px;">
+            Copiar WhatsApp del corredor
+          </button>
+
+          <div id="historyWorkoutsList"></div>
+        </div>
+
+        <details id="backupAccordion" class="accordion">
+          <summary>
+            <span>Mantenimiento y copia JSON</span>
+            <span style="font-size:12px;color:var(--muted);">Plegado</span>
+          </summary>
+          <div class="accordion-body">
+            <p class="section-desc" id="dataSummaryText">Proyecto: iduxcbrxkxzgnldnwiwz</p>
+            <button id="exportJsonBtn" class="btn-primary" type="button" style="margin-bottom: 8px;">
+              Exportar copia JSON
+            </button>
+            <button id="importJsonTriggerBtn" class="btn-secondary" type="button">
+              Importar copia JSON
+            </button>
+            <input id="importJsonFileInput" type="file" accept="application/json,.json" class="hidden" />
+          </div>
+        </details>
       </div>
     </section>
+  </div>
+
+  <!-- Modal editar entreno -->
+  <div id="editWorkoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 class="section-title">Editar entrenamiento</h3>
+      <p class="section-desc">Actualiza los datos del registro en Supabase.</p>
+
+      <label class="field-label" for="editKmInput">Kilometros</label>
+      <input id="editKmInput" class="field-control" type="number" step="0.1" min="0.1" />
+
+      <label class="field-label" for="editDateInput">Fecha</label>
+      <input id="editDateInput" class="field-control" type="date" />
+
+      <label class="field-label" for="editNoteInput">Nota</label>
+      <input id="editNoteInput" class="field-control" type="text" maxlength="120" />
+
+      <div class="modal-actions">
+        <button id="cancelEditBtn" class="btn-secondary" type="button">Cancelar</button>
+        <button id="saveEditBtn" class="btn-primary" type="button">Guardar cambios</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal doble proteccion: confirmacion + revalidacion PIN en blanco -->
+  <div id="securityModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3 id="securityModalTitle" class="section-title">Confirmacion requerida</h3>
+      <p id="securityModalDesc" class="section-desc"></p>
+
+      <label class="field-label" for="securityPinInput">Revalida el PIN de administrador</label>
+      <input id="securityPinInput" class="field-control" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="Escribe 2021" />
+
+      <div class="modal-actions">
+        <button id="securityCancelBtn" class="btn-secondary" type="button">Cancelar</button>
+        <button id="securityConfirmBtn" class="btn-primary" type="button">Confirmar</button>
+      </div>
+    </div>
   </div>
 
   <nav class="bottom-nav" aria-label="Navegacion principal">
@@ -758,9 +929,9 @@
       <span class="nav-icon">W</span>
       <span>WhatsApp</span>
     </button>
-    <button class="nav-btn" data-tab="data" type="button">
-      <span class="nav-icon">D</span>
-      <span>Datos</span>
+    <button class="nav-btn" data-tab="history" type="button">
+      <span class="nav-icon">H</span>
+      <span>Historial</span>
     </button>
   </nav>
 
@@ -812,7 +983,13 @@
         athletes: [],
         workouts: [],
         unlocked: false,
-        selectedQuickKm: null
+        selectedQuickKm: null,
+        historyRunnerId: "",
+        historyScope: "month", // "month" | "custom" | "total"
+        historyCustomMonth: initialYear + "-" + String(initialMonth).padStart(2, "0"),
+        editingWorkoutId: null,
+        pendingSecurityAction: null,
+        pendingImportPayload: null
       };
 
       var sbClient = null;
@@ -865,6 +1042,27 @@
         label.textContent = text;
       }
 
+      function getRecordingTimestamp(w) {
+        if (w && w.created_at) {
+          var ts = Date.parse(w.created_at);
+          if (!isNaN(ts)) return ts;
+        }
+        if (w && typeof w.id === "string") {
+          var match = w.id.match(/wrk_(\d+)/);
+          if (match) return Number(match[1]);
+        }
+        return 0;
+      }
+
+      function sortWorkoutsByRecordingOrder(list) {
+        return list.slice().sort(function (a, b) {
+          var ta = getRecordingTimestamp(a);
+          var tb = getRecordingTimestamp(b);
+          if (tb !== ta) return tb - ta;
+          return String(b.id || "").localeCompare(String(a.id || ""));
+        });
+      }
+
       async function loadData() {
         setStatus(false, "Sincronizando...");
         if (!sbClient) {
@@ -875,13 +1073,13 @@
 
         try {
           var athRes = await sbClient.from("athletes").select("id, name").order("id", { ascending: true });
-          var wrkRes = await sbClient.from("workouts").select("id, athlete_id, date, km, note").order("date", { ascending: false });
+          var wrkRes = await sbClient.from("workouts").select("*").order("date", { ascending: false });
 
           if (athRes.error) throw athRes.error;
           if (wrkRes.error) throw wrkRes.error;
 
           state.athletes = athRes.data || [];
-          state.workouts = wrkRes.data || [];
+          state.workouts = sortWorkoutsByRecordingOrder(wrkRes.data || []);
           setStatus(true, "Conectado · " + state.athletes.length + " corredores");
         } catch (err) {
           setStatus(false, "Error Supabase: " + (err && err.message ? err.message : "revisa RLS/clave"));
@@ -890,9 +1088,6 @@
         renderAll();
       }
 
-      // Calcula el nivel de un atleta en targetYear/targetMonth recorriendo desde Nov 2026.
-      // Si en un mes alcanza >= objetivo de su nivel en ese mes, sube +1 para el siguiente mes.
-      // Nunca desciende.
       function getAthleteLevelAndGoalForMonth(runnerWorkouts, targetYear, targetMonth) {
         var targetIdx = targetYear * 12 + (targetMonth - 1);
         var currentLevel = 1;
@@ -956,12 +1151,10 @@
           };
         });
 
-        // Ordenar por nivel descendente, luego por km activos descendente y nombre
         rows.sort(function (a, b) {
           return (b.level - a.level) || (b.activeKm - a.activeKm) || a.name.localeCompare(b.name, "es");
         });
 
-        // Posicion dentro de cada nivel
         var levelCounters = {};
         rows.forEach(function (r) {
           levelCounters[r.level] = (levelCounters[r.level] || 0) + 1;
@@ -971,7 +1164,6 @@
         return rows;
       }
 
-      // El Lider del Reto es siempre el 1.º por km del mes en curso dentro del nivel superior activo
       function getChallengeLeader(standings) {
         if (!standings.length) return null;
         var highestActiveLevel = standings.reduce(function (maxLvl, r) {
@@ -1115,7 +1307,7 @@
         sel.innerHTML = state.athletes.map(function (a) {
           return '<option value="' + a.id + '">' + a.name + '</option>';
         }).join("");
-        if (currentVal && state.athletes.some(function (a) { return a.id === currentVal; })) {
+        if (currentVal && state.athletes.some(function (a) { return String(a.id) === String(currentVal); })) {
           sel.value = currentVal;
         }
 
@@ -1123,9 +1315,11 @@
         var nameById = {};
         state.athletes.forEach(function (a) { nameById[a.id] = a.name; });
 
-        var monthWorkouts = state.workouts.filter(function (w) {
-          return String(w.date || "").indexOf(prefix) === 0;
-        });
+        var monthWorkouts = sortWorkoutsByRecordingOrder(
+          state.workouts.filter(function (w) {
+            return String(w.date || "").indexOf(prefix) === 0;
+          })
+        );
         var listEl = document.getElementById("recentWorkoutsList");
 
         if (!monthWorkouts.length) {
@@ -1141,10 +1335,97 @@
                 '<span style="color:var(--green-bright);font-weight:800;">+' + formatKm(w.km) + '</span>' +
                 '<div style="color:var(--muted);font-size:11px;">' + (w.date || '') + (w.note ? ' · ' + w.note : '') + '</div>' +
               '</div>' +
-              '<button type="button" class="del-btn" data-del-id="' + w.id + '">Borrar</button>' +
+              '<div class="item-actions">' +
+                '<button type="button" class="del-btn" data-del-id="' + w.id + '">Borrar</button>' +
+              '</div>' +
             '</div>'
           );
         }).join("");
+
+        listEl.querySelectorAll("[data-del-id]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            deleteWorkout(btn.getAttribute("data-del-id"));
+          });
+        });
+      }
+
+      function getFilteredHistoryWorkouts() {
+        var runnerId = state.historyRunnerId;
+        var base = state.workouts.filter(function (w) {
+          return String(w.athlete_id) === String(runnerId);
+        });
+
+        if (state.historyScope === "month") {
+          var prefix = getMonthPrefix();
+          base = base.filter(function (w) { return String(w.date || "").indexOf(prefix) === 0; });
+        } else if (state.historyScope === "custom") {
+          var customPrefix = state.historyCustomMonth || getMonthPrefix();
+          base = base.filter(function (w) { return String(w.date || "").indexOf(customPrefix) === 0; });
+        }
+
+        return sortWorkoutsByRecordingOrder(base);
+      }
+
+      function renderHistoryTab() {
+        var sel = document.getElementById("historyRunnerSelect");
+        if (!state.historyRunnerId && state.athletes.length) {
+          state.historyRunnerId = String(state.athletes[0].id);
+        }
+
+        sel.innerHTML = state.athletes.map(function (a) {
+          return '<option value="' + a.id + '">' + a.name + '</option>';
+        }).join("");
+        if (state.historyRunnerId) {
+          sel.value = state.historyRunnerId;
+        }
+
+        document.getElementById("histScopeMonthBtn").classList.toggle("active", state.historyScope === "month");
+        document.getElementById("histScopeCustomBtn").classList.toggle("active", state.historyScope === "custom");
+        document.getElementById("histScopeTotalBtn").classList.toggle("active", state.historyScope === "total");
+        document.getElementById("historyCustomMonthWrap").classList.toggle("hidden", state.historyScope !== "custom");
+        document.getElementById("historyMonthInput").value = state.historyCustomMonth;
+
+        var athlete = state.athletes.find(function (a) { return String(a.id) === String(state.historyRunnerId); });
+        var items = getFilteredHistoryWorkouts();
+        var totalKm = items.reduce(function (sum, w) { return sum + Number(w.km || 0); }, 0);
+
+        var scopeLabel = state.historyScope === "total"
+          ? "Total acumulado"
+          : state.historyScope === "custom"
+            ? ("Mes " + state.historyCustomMonth)
+            : (MONTH_SHORT_ES[state.month - 1] + " " + state.year);
+
+        document.getElementById("historySummary").innerHTML =
+          '<span><strong>' + (athlete ? athlete.name : "Corredor") + '</strong> · ' + scopeLabel + '</span>' +
+          '<span><strong>' + items.length + '</strong> registros · <strong>' + formatKm(totalKm) + '</strong></span>';
+
+        var listEl = document.getElementById("historyWorkoutsList");
+        if (!items.length) {
+          listEl.innerHTML = '<div style="color:var(--muted);font-size:13px;">No hay entrenos para este filtro.</div>';
+          return;
+        }
+
+        listEl.innerHTML = items.map(function (w) {
+          return (
+            '<div class="workout-item">' +
+              '<div>' +
+                '<span style="color:var(--green-bright);font-weight:800;">+' + formatKm(w.km) + '</span>' +
+                ' · <strong>' + (w.date || '') + '</strong>' +
+                '<div style="color:var(--muted);font-size:11px;">' + (w.note || 'Sin nota') + '</div>' +
+              '</div>' +
+              '<div class="item-actions">' +
+                '<button type="button" class="edit-btn" data-edit-id="' + w.id + '">Editar</button>' +
+                '<button type="button" class="del-btn" data-del-id="' + w.id + '">Borrar</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        listEl.querySelectorAll("[data-edit-id]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            openEditWorkoutModal(btn.getAttribute("data-edit-id"));
+          });
+        });
 
         listEl.querySelectorAll("[data-del-id]").forEach(function (btn) {
           btn.addEventListener("click", function () {
@@ -1207,8 +1488,8 @@
         document.getElementById("workoutFormBox").classList.toggle("hidden", !state.unlocked);
         document.getElementById("recentWorkoutsCard").classList.toggle("hidden", !state.unlocked);
 
-        document.getElementById("pinGateData").classList.toggle("hidden", state.unlocked);
-        document.getElementById("dataPanelBox").classList.toggle("hidden", !state.unlocked);
+        document.getElementById("pinGateHistory").classList.toggle("hidden", state.unlocked);
+        document.getElementById("historyBox").classList.toggle("hidden", !state.unlocked);
 
         document.getElementById("dataSummaryText").textContent =
           "Proyecto: iduxcbrxkxzgnldnwiwz · " + state.athletes.length + " corredores · " + state.workouts.length + " entrenos totales";
@@ -1219,6 +1500,7 @@
         renderHeaderAndLeader(standings);
         renderRanking(standings);
         renderRunnerSelectAndWorkouts();
+        renderHistoryTab();
         renderWhatsApp(standings);
         renderPinSections();
       }
@@ -1274,8 +1556,50 @@
         await loadData();
       }
 
+      function openEditWorkoutModal(workoutId) {
+        var w = state.workouts.find(function (item) { return String(item.id) === String(workoutId); });
+        if (!w) return;
+        state.editingWorkoutId = w.id;
+        document.getElementById("editKmInput").value = w.km;
+        document.getElementById("editDateInput").value = w.date || "";
+        document.getElementById("editNoteInput").value = w.note || "";
+        document.getElementById("editWorkoutModal").classList.remove("hidden");
+      }
+
+      async function saveEditWorkout() {
+        if (!state.unlocked || !sbClient || !state.editingWorkoutId) return;
+        var kmVal = parseFloat(document.getElementById("editKmInput").value);
+        var dateVal = document.getElementById("editDateInput").value;
+        var noteVal = document.getElementById("editNoteInput").value.trim();
+
+        if (!Number.isFinite(kmVal) || kmVal <= 0 || !dateVal) {
+          showToast("Revisa los kilometros y la fecha");
+          return;
+        }
+
+        var res = await sbClient
+          .from("workouts")
+          .update({
+            km: Number(kmVal.toFixed(2)),
+            date: dateVal,
+            note: noteVal
+          })
+          .eq("id", state.editingWorkoutId);
+
+        if (res.error) {
+          showToast("Error al editar: " + res.error.message);
+          return;
+        }
+
+        state.editingWorkoutId = null;
+        document.getElementById("editWorkoutModal").classList.add("hidden");
+        showToast("Entreno actualizado");
+        await loadData();
+      }
+
       async function deleteWorkout(workoutId) {
         if (!state.unlocked || !sbClient) return;
+        if (!window.confirm("¿Eliminar este entrenamiento de Supabase?")) return;
         var res = await sbClient.from("workouts").delete().eq("id", workoutId);
         if (res.error) {
           showToast("Error al borrar: " + res.error.message);
@@ -1286,7 +1610,7 @@
       }
 
       function switchTab(tabName) {
-        ["ranking", "workout", "whatsapp", "data"].forEach(function (t) {
+        ["ranking", "workout", "whatsapp", "history"].forEach(function (t) {
           document.getElementById("tab-" + t).classList.toggle("hidden", t !== tabName);
         });
         document.querySelectorAll(".nav-btn").forEach(function (btn) {
@@ -1298,6 +1622,7 @@
         var totalMonths = state.year * 12 + (state.month - 1) + delta;
         state.year = Math.floor(totalMonths / 12);
         state.month = (totalMonths % 12) + 1;
+        state.historyCustomMonth = getMonthPrefix();
         renderAll();
       }
 
@@ -1305,6 +1630,7 @@
         var val = document.getElementById(inputId).value.trim();
         if (val === ADMIN_PIN) {
           state.unlocked = true;
+          document.getElementById(inputId).value = "";
           renderPinSections();
           showToast("Acceso desbloqueado");
         } else {
@@ -1312,6 +1638,85 @@
         }
       }
 
+      function openSecurityModal(actionType, title, desc) {
+        if (!window.confirm(desc)) return;
+        state.pendingSecurityAction = actionType;
+        document.getElementById("securityModalTitle").textContent = title;
+        document.getElementById("securityModalDesc").textContent = desc;
+        document.getElementById("securityPinInput").value = "";
+        document.getElementById("securityModal").classList.remove("hidden");
+        setTimeout(function () {
+          document.getElementById("securityPinInput").focus();
+        }, 50);
+      }
+
+      function closeSecurityModal() {
+        state.pendingSecurityAction = null;
+        state.pendingImportPayload = null;
+        document.getElementById("securityPinInput").value = "";
+        document.getElementById("securityModal").classList.add("hidden");
+      }
+
+      function performExportJson() {
+        var payload = {
+          exportedAt: new Date().toISOString(),
+          project: "iduxcbrxkxzgnldnwiwz",
+          athletes: state.athletes,
+          workouts: state.workouts
+        };
+        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "machiyard-backup-" + getMonthPrefix() + ".json";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("Copia JSON descargada");
+      }
+
+      async function performImportJson() {
+        var payload = state.pendingImportPayload;
+        if (!payload || !sbClient) return;
+
+        var workouts = Array.isArray(payload.workouts) ? payload.workouts : [];
+        var athletes = Array.isArray(payload.athletes) ? payload.athletes : [];
+
+        if (athletes.length) {
+          var athRes = await sbClient.from("athletes").upsert(athletes, { onConflict: "id" });
+          if (athRes.error) {
+            showToast("Error importando corredores: " + athRes.error.message);
+            return;
+          }
+        }
+
+        if (workouts.length) {
+          var wrkRes = await sbClient.from("workouts").upsert(workouts, { onConflict: "id" });
+          if (wrkRes.error) {
+            showToast("Error importando entrenos: " + wrkRes.error.message);
+            return;
+          }
+        }
+
+        showToast("Importacion completada (" + workouts.length + " entrenos)");
+        await loadData();
+      }
+
+      async function copyTextSafe(text, toastMsg) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(toastMsg || "Texto copiado");
+        } catch (e) {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+          showToast(toastMsg || "Texto copiado");
+        }
+      }
+
+      // Eventos
       document.querySelectorAll(".nav-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
           switchTab(btn.getAttribute("data-tab"));
@@ -1341,7 +1746,7 @@
       });
 
       document.getElementById("unlockWorkoutBtn").addEventListener("click", function () { handleUnlock("pinInputWorkout"); });
-      document.getElementById("unlockDataBtn").addEventListener("click", function () { handleUnlock("pinInputData"); });
+      document.getElementById("unlockHistoryBtn").addEventListener("click", function () { handleUnlock("pinInputHistory"); });
 
       document.querySelectorAll(".quick-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -1360,6 +1765,125 @@
 
       document.getElementById("saveWorkoutBtn").addEventListener("click", addWorkout);
 
+      document.getElementById("historyRunnerSelect").addEventListener("change", function (e) {
+        state.historyRunnerId = e.target.value;
+        renderHistoryTab();
+      });
+
+      document.getElementById("histScopeMonthBtn").addEventListener("click", function () {
+        state.historyScope = "month";
+        renderHistoryTab();
+      });
+
+      document.getElementById("histScopeCustomBtn").addEventListener("click", function () {
+        state.historyScope = "custom";
+        renderHistoryTab();
+      });
+
+      document.getElementById("histScopeTotalBtn").addEventListener("click", function () {
+        state.historyScope = "total";
+        renderHistoryTab();
+      });
+
+      document.getElementById("historyMonthInput").addEventListener("change", function (e) {
+        if (e.target.value) {
+          state.historyCustomMonth = e.target.value;
+          renderHistoryTab();
+        }
+      });
+
+      document.getElementById("copyAthleteWaBtn").addEventListener("click", function () {
+        var athlete = state.athletes.find(function (a) { return String(a.id) === String(state.historyRunnerId); });
+        var items = getFilteredHistoryWorkouts();
+        var totalKm = items.reduce(function (sum, w) { return sum + Number(w.km || 0); }, 0);
+        var scopeLabel = state.historyScope === "total"
+          ? "TOTAL"
+          : state.historyScope === "custom"
+            ? state.historyCustomMonth
+            : (MONTH_NAMES_ES[state.month - 1].toUpperCase() + " " + state.year);
+
+        var lines = [
+          "*MACHIYARD TEMPRANILLA · HISTORIAL*",
+          "Corredor: *" + (athlete ? athlete.name : "Corredor") + "*",
+          "Filtro: " + scopeLabel,
+          "Registros: " + items.length + " · Total: *" + formatKm(totalKm) + "*",
+          ""
+        ];
+
+        if (!items.length) {
+          lines.push("Sin entrenos registrados en este filtro.");
+        } else {
+          items.forEach(function (w, i) {
+            lines.push((i + 1) + ". " + (w.date || "") + " · *" + formatKm(w.km) + "*" + (w.note ? " (" + w.note + ")" : ""));
+          });
+        }
+
+        copyTextSafe(lines.join("\n"), "WhatsApp del corredor copiado");
+      });
+
+      document.getElementById("cancelEditBtn").addEventListener("click", function () {
+        state.editingWorkoutId = null;
+        document.getElementById("editWorkoutModal").classList.add("hidden");
+      });
+
+      document.getElementById("saveEditBtn").addEventListener("click", saveEditWorkout);
+
+      document.getElementById("exportJsonBtn").addEventListener("click", function () {
+        if (!state.unlocked) return;
+        openSecurityModal(
+          "export",
+          "Exportar copia JSON",
+          "Se descargara una copia JSON de corredores y entrenamientos. Revalida el PIN para continuar."
+        );
+      });
+
+      document.getElementById("importJsonTriggerBtn").addEventListener("click", function () {
+        if (!state.unlocked) return;
+        document.getElementById("importJsonFileInput").value = "";
+        document.getElementById("importJsonFileInput").click();
+      });
+
+      document.getElementById("importJsonFileInput").addEventListener("change", function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            var parsed = JSON.parse(String(reader.result || "{}"));
+            if (!parsed || (!Array.isArray(parsed.workouts) && !Array.isArray(parsed.athletes))) {
+              showToast("JSON no valido para MachiYard");
+              return;
+            }
+            state.pendingImportPayload = parsed;
+            openSecurityModal(
+              "import",
+              "Importar copia JSON",
+              "ATENCION: importar este JSON puede sobrescribir o alterar datos en Supabase. Revalida el PIN para continuar."
+            );
+          } catch (err) {
+            showToast("Error leyendo el archivo JSON");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById("securityCancelBtn").addEventListener("click", closeSecurityModal);
+
+      document.getElementById("securityConfirmBtn").addEventListener("click", async function () {
+        var pin = document.getElementById("securityPinInput").value.trim();
+        if (pin !== ADMIN_PIN) {
+          showToast("PIN incorrecto");
+          return;
+        }
+        var action = state.pendingSecurityAction;
+        closeSecurityModal();
+        if (action === "export") {
+          performExportJson();
+        } else if (action === "import") {
+          await performImportJson();
+        }
+      });
+
       document.getElementById("regenWaBtn").addEventListener("click", function () {
         renderWhatsApp(computeStandings());
         showToast("Parte regenerado");
@@ -1368,41 +1892,13 @@
       document.getElementById("waHighlightGoal").addEventListener("change", function () { renderWhatsApp(computeStandings()); });
       document.getElementById("waRulesReminder").addEventListener("change", function () { renderWhatsApp(computeStandings()); });
 
-      document.getElementById("copyWaBtn").addEventListener("click", async function () {
-        var text = document.getElementById("waText").value;
-        try {
-          await navigator.clipboard.writeText(text);
-          showToast("Texto copiado");
-        } catch (e) {
-          var ta = document.getElementById("waText");
-          ta.select();
-          document.execCommand("copy");
-          showToast("Texto copiado");
-        }
+      document.getElementById("copyWaBtn").addEventListener("click", function () {
+        copyTextSafe(document.getElementById("waText").value, "Texto copiado");
       });
 
       document.getElementById("sendWaBtn").addEventListener("click", function () {
         var text = encodeURIComponent(document.getElementById("waText").value);
         window.open("https://wa.me/?text=" + text, "_blank", "noopener,noreferrer");
-      });
-
-      document.getElementById("refreshNowBtn").addEventListener("click", loadData);
-
-      document.getElementById("exportJsonBtn").addEventListener("click", function () {
-        var payload = {
-          exportedAt: new Date().toISOString(),
-          project: "iduxcbrxkxzgnldnwiwz",
-          athletes: state.athletes,
-          workouts: state.workouts
-        };
-        var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement("a");
-        a.href = url;
-        a.download = "machiyard-backup-" + getMonthPrefix() + ".json";
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast("Copia JSON descargada");
       });
 
       var today = new Date();
