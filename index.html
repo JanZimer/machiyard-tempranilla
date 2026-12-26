@@ -1812,6 +1812,9 @@
           });
         }
 
+        lines.push("");
+        lines.push("Comprueba y dime qué te falta o qué hay que corregir");
+
         var message = lines.join("\n");
         await copyTextSafe(message, "Copiado y abriendo WhatsApp...");
         openWhatsAppWithText(message);
