@@ -804,10 +804,6 @@
             <input id="waHighlightGoal" type="checkbox" checked />
             <span>Destacar objetivo cumplido</span>
           </label>
-          <label class="check-chip">
-            <input id="waRulesReminder" type="checkbox" checked />
-            <span>Recordatorio reglas</span>
-          </label>
         </div>
 
         <textarea id="waText" class="wa-preview" readonly></textarea>
@@ -829,7 +825,7 @@
       <div id="historyBox" class="hidden">
         <div class="card">
           <h2 class="section-title">Auditoria por corredor</h2>
-          <p class="section-desc">Filtra por mes o total, revisa discrepancias en orden de grabacion y copia su parte.</p>
+          <p class="section-desc">Filtra por mes o total, revisa discrepancias en orden de grabacion y envia su parte.</p>
 
           <label class="field-label" for="historyRunnerSelect">Corredor</label>
           <select id="historyRunnerSelect" class="field-control"></select>
@@ -851,8 +847,8 @@
             <span>Cargando...</span>
           </div>
 
-          <button id="copyAthleteWaBtn" class="btn-secondary" type="button" style="margin-bottom: 12px;">
-            Copiar WhatsApp del corredor
+          <button id="copyAthleteWaBtn" class="btn-whatsapp" type="button" style="margin-top:0; margin-bottom: 12px;">
+            WhatsApp del corredor (copiar y abrir)
           </button>
 
           <div id="historyWorkoutsList"></div>
@@ -985,7 +981,7 @@
         unlocked: false,
         selectedQuickKm: null,
         historyRunnerId: "",
-        historyScope: "month", // "month" | "custom" | "total"
+        historyScope: "month",
         historyCustomMonth: initialYear + "-" + String(initialMonth).padStart(2, "0"),
         editingWorkoutId: null,
         pendingSecurityAction: null,
@@ -1437,7 +1433,6 @@
       function generateWhatsAppText(standings) {
         var monthTitle = MONTH_NAMES_ES[state.month - 1].toUpperCase() + " " + state.year;
         var highlight = document.getElementById("waHighlightGoal").checked;
-        var reminder = document.getElementById("waRulesReminder").checked;
         var leader = getChallengeLeader(standings);
         var completedList = standings.filter(function (r) { return r.completed; });
         var groups = groupStandingsByLevel(standings);
@@ -1470,11 +1465,6 @@
             lines.push((idx + 1) + ". *" + r.name + "* - *" + formatNum(r.monthKm) + "/" + grp.goal + " km*" + check + " _(Global: " + formatNum(r.globalKm) + " km)_");
           });
         });
-
-        if (reminder) {
-          lines.push("");
-          lines.push("*Regla del reto:* Inicio en Nivel 1 (150 km) en noviembre 2026; cada nivel sube +25 km. Quien cumple su objetivo sube de nivel el mes siguiente; quien no, se mantiene (nunca se baja). El lider es el 1.o del nivel superior activo.");
-        }
 
         return lines.join("\n");
       }
@@ -1716,6 +1706,10 @@
         }
       }
 
+      function openWhatsAppWithText(text) {
+        window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
+      }
+
       // Eventos
       document.querySelectorAll(".nav-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -1792,7 +1786,7 @@
         }
       });
 
-      document.getElementById("copyAthleteWaBtn").addEventListener("click", function () {
+      document.getElementById("copyAthleteWaBtn").addEventListener("click", async function () {
         var athlete = state.athletes.find(function (a) { return String(a.id) === String(state.historyRunnerId); });
         var items = getFilteredHistoryWorkouts();
         var totalKm = items.reduce(function (sum, w) { return sum + Number(w.km || 0); }, 0);
@@ -1818,7 +1812,9 @@
           });
         }
 
-        copyTextSafe(lines.join("\n"), "WhatsApp del corredor copiado");
+        var message = lines.join("\n");
+        await copyTextSafe(message, "Copiado y abriendo WhatsApp...");
+        openWhatsAppWithText(message);
       });
 
       document.getElementById("cancelEditBtn").addEventListener("click", function () {
@@ -1890,15 +1886,13 @@
       });
 
       document.getElementById("waHighlightGoal").addEventListener("change", function () { renderWhatsApp(computeStandings()); });
-      document.getElementById("waRulesReminder").addEventListener("change", function () { renderWhatsApp(computeStandings()); });
 
       document.getElementById("copyWaBtn").addEventListener("click", function () {
         copyTextSafe(document.getElementById("waText").value, "Texto copiado");
       });
 
       document.getElementById("sendWaBtn").addEventListener("click", function () {
-        var text = encodeURIComponent(document.getElementById("waText").value);
-        window.open("https://wa.me/?text=" + text, "_blank", "noopener,noreferrer");
+        openWhatsAppWithText(document.getElementById("waText").value);
       });
 
       var today = new Date();
