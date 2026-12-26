@@ -947,8 +947,6 @@
       var SUPABASE_ANON_KEY = "sb_publishable_zRpJbuDMLiEZTYI0k5Q3bw_6CBvqXt_";
       var ADMIN_PIN = "2021";
 
-      // Inicio del reto: Noviembre 2026 en Nivel 1 (150 km); cada nivel sube +25 km.
-      // Solo se puede ascender de nivel cumpliendo el objetivo del nivel actual en un mes; nunca se desciende.
       var BASE_MONTH_INDEX = 2026 * 12 + (11 - 1);
       var BASE_GOAL_KM = 150;
       var LEVEL_STEP_KM = 25;
@@ -1028,7 +1026,7 @@
         clearTimeout(showToast._timer);
         showToast._timer = setTimeout(function () {
           el.classList.remove("show");
-        }, 2400);
+        }, 2600);
       }
 
       function setStatus(online, text) {
@@ -1134,7 +1132,7 @@
         var prefix = getMonthPrefix();
 
         var rows = state.athletes.map(function (a) {
-          var runnerWorkouts = state.workouts.filter(function (w) { return w.athlete_id === a.id; });
+          var runnerWorkouts = state.workouts.filter(function (w) { return String(w.athlete_id) === String(a.id); });
           var monthKm = runnerWorkouts
             .filter(function (w) { return String(w.date || "").indexOf(prefix) === 0; })
             .reduce(function (acc, w) { return acc + Number(w.km || 0); }, 0);
@@ -1344,7 +1342,7 @@
                 '<div style="color:var(--muted);font-size:11px;">' + (w.date || '') + (w.note ? ' · ' + w.note : '') + '</div>' +
               '</div>' +
               '<div class="item-actions">' +
-                '<button type="button" class="del-btn" data-del-id="' + w.id + '">Borrar</button>' +
+                '<button type="button" class="del-btn" data-del-id="' + encodeURIComponent(String(w.id)) + '">Borrar</button>' +
               '</div>' +
             '</div>'
           );
@@ -1352,7 +1350,7 @@
 
         listEl.querySelectorAll("[data-del-id]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            deleteWorkout(btn.getAttribute("data-del-id"));
+            deleteWorkout(decodeURIComponent(btn.getAttribute("data-del-id")));
           });
         });
       }
@@ -1414,6 +1412,7 @@
         }
 
         listEl.innerHTML = items.map(function (w) {
+          var encodedId = encodeURIComponent(String(w.id));
           return (
             '<div class="workout-item">' +
               '<div>' +
@@ -1422,8 +1421,8 @@
                 '<div style="color:var(--muted);font-size:11px;">' + (w.note || 'Sin nota') + '</div>' +
               '</div>' +
               '<div class="item-actions">' +
-                '<button type="button" class="edit-btn" data-edit-id="' + w.id + '">Editar</button>' +
-                '<button type="button" class="del-btn" data-del-id="' + w.id + '">Borrar</button>' +
+                '<button type="button" class="edit-btn" data-edit-id="' + encodedId + '">Editar</button>' +
+                '<button type="button" class="del-btn" data-del-id="' + encodedId + '">Borrar</button>' +
               '</div>' +
             '</div>'
           );
@@ -1431,13 +1430,13 @@
 
         listEl.querySelectorAll("[data-edit-id]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            openEditWorkoutModal(btn.getAttribute("data-edit-id"));
+            openEditWorkoutModal(decodeURIComponent(btn.getAttribute("data-edit-id")));
           });
         });
 
         listEl.querySelectorAll("[data-del-id]").forEach(function (btn) {
           btn.addEventListener("click", function () {
-            deleteWorkout(btn.getAttribute("data-del-id"));
+            deleteWorkout(decodeURIComponent(btn.getAttribute("data-del-id")));
           });
         });
       }
@@ -1543,7 +1542,7 @@
           note: noteVal
         };
 
-        var res = await sbClient.from("workouts").insert(payload);
+        var res = await sbClient.from("workouts").insert(payload).select();
         if (res.error) {
           showToast("Error al guardar: " + res.error.message);
           return;
@@ -1560,7 +1559,10 @@
 
       function openEditWorkoutModal(workoutId) {
         var w = state.workouts.find(function (item) { return String(item.id) === String(workoutId); });
-        if (!w) return;
+        if (!w) {
+          showToast("No se encontro el entrenamiento");
+          return;
+        }
         state.editingWorkoutId = w.id;
         document.getElementById("editKmInput").value = w.km;
         document.getElementById("editDateInput").value = w.date || "";
@@ -1569,7 +1571,10 @@
       }
 
       async function saveEditWorkout() {
-        if (!state.unlocked || !sbClient || !state.editingWorkoutId) return;
+        if (!state.unlocked || !sbClient || state.editingWorkoutId === null || state.editingWorkoutId === undefined) {
+          showToast("Sesion bloqueada o sin registro seleccionado");
+          return;
+        }
         var kmVal = parseFloat(document.getElementById("editKmInput").value);
         var dateVal = document.getElementById("editDateInput").value;
         var noteVal = document.getElementById("editNoteInput").value.trim();
@@ -1579,6 +1584,9 @@
           return;
         }
 
+        var saveBtn = document.getElementById("saveEditBtn");
+        saveBtn.disabled = true;
+
         var res = await sbClient
           .from("workouts")
           .update({
@@ -1586,10 +1594,18 @@
             date: dateVal,
             note: noteVal
           })
-          .eq("id", state.editingWorkoutId);
+          .eq("id", state.editingWorkoutId)
+          .select();
+
+        saveBtn.disabled = false;
 
         if (res.error) {
           showToast("Error al editar: " + res.error.message);
+          return;
+        }
+
+        if (!Array.isArray(res.data) || res.data.length === 0) {
+          showToast("Supabase no actualizo ninguna fila (revisa RLS UPDATE)");
           return;
         }
 
@@ -1602,9 +1618,13 @@
       async function deleteWorkout(workoutId) {
         if (!state.unlocked || !sbClient) return;
         if (!window.confirm("¿Eliminar este entrenamiento de Supabase?")) return;
-        var res = await sbClient.from("workouts").delete().eq("id", workoutId);
+        var res = await sbClient.from("workouts").delete().eq("id", workoutId).select();
         if (res.error) {
           showToast("Error al borrar: " + res.error.message);
+          return;
+        }
+        if (!Array.isArray(res.data) || res.data.length === 0) {
+          showToast("Supabase no borro ninguna fila (revisa RLS DELETE)");
           return;
         }
         showToast("Entreno eliminado");
